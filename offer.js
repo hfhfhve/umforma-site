@@ -1,3 +1,4 @@
+import {apiTarget} from './api-target.js';
 import {openAccountDialog} from './account.js';
 
 // This module presents the local checkout simulator. A browser cache is never a
@@ -23,7 +24,8 @@ export function usableReceipt(receipt){
 }
 async function request(path,{method='GET',body,signal,expectedUser}={}){
   const headers={'Accept':'application/json'};if(body!==undefined)headers['Content-Type']='application/json';if(expectedUser)headers['X-Expected-User']=expectedUser;
-  const r=await fetch('/api/'+path,{method,signal,headers,credentials:'same-origin',body:body===undefined?undefined:JSON.stringify(body)});
+  const {url,credentials}=apiTarget(path);
+  const r=await fetch(url,{method,signal,headers,credentials,body:body===undefined?undefined:JSON.stringify(body)});
   if(!r.headers.get('content-type')?.includes('application/json'))throw Object.assign(Error('unavailable'),{status:r.status});
   const data=await r.json();if(!r.ok)throw Object.assign(Error(data?.error||'request_failed'),{status:r.status});return data;
 }
@@ -48,7 +50,7 @@ export function mountOffer(root,{assessment,receipt,attemptId,onUnlocked,backHre
   const title=el('h1','Подробный разбор теста'); const status=el('p','Проверяем доступность оплаты…');
   status.setAttribute('role','status'); status.setAttribute('aria-live','polite');
   const info=el('p','Разовый доступ к разбору этой попытки. Без автопродления.');
-  const price=el('strong',offerPrice(FALLBACK.amountKopecks));price.className='offer-price';
+  const price=el('strong',offerPrice(FALLBACK.amountKopecks));price.className='offer-price';price.hidden=true;info.hidden=true;
   const actions=el('div',null,'actions');
   const back=el('a','Вернуться к итогам','soft'); back.href=typeof backHref==='string'&&/^#report(?:\/\d+)?$/.test(backHref)?backHref:'#report';
   const list=el('ul');
@@ -75,6 +77,7 @@ export function mountOffer(root,{assessment,receipt,attemptId,onUnlocked,backHre
       status.textContent='Оплата ещё не подключена. Деньги не списываются.';
       return;
     }
+    price.hidden=false;info.hidden=false;
     status.textContent='Тестовый режим. Карту вводить не нужно, реальных списаний нет.';
     if(!hasAttempt&&!usableReceipt(receipt)){
       status.textContent='Для тестовой покупки нужен результат нового теста из 30 заданий.';return;

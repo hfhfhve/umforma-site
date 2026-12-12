@@ -1,7 +1,7 @@
 import {mountJourneys} from './journeys-ui.js'
 import {loadState,saveState,resetState,localDay} from './storage.js'
 import {assessmentMode,mountOnlineAssessment} from './online-assessment-ui.js'
-import {mountOffer,isReportUnlocked,readUnlockedReport} from './offer.js'
+import {isReportUnlocked,readUnlockedReport} from './offer.js'
 import {skillExamples,publicReport} from './assessment-presentation.js'
 import {buildPlan,summarizeProgress} from './coach.js'
 import {mountGame,GAME_META as games} from './games.js'
@@ -9,6 +9,7 @@ import {mountGame,GAME_META as games} from './games.js'
 const $ = s=>document.querySelector(s)
 const main=$('main')
 const labels={logic:'Логика',memory:'Память',attention:'Внимание',speed:'Скорость',arithmetic:'Счёт'}
+const testLabels={...labels,speed:'Распознавание',arithmetic:'Устный счёт'}
 const hues={logic:'#bdb0ff',attention:'#ffd38c',memory:'#96f3cf',arithmetic:'#ffa99d',speed:'#96ccff'}
 const goals={balanced:'Все навыки',...labels}
 const esc=s=>String(s??'').replace(/[<>&"']/g,c=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[c]))
@@ -60,11 +61,30 @@ function persist(){
   catch(e){if(e.message==='stale_local_state')return stale();$('#notice').textContent='Браузер не сохранил изменения. Не закрывайте вкладку.'}
 }
 function go(s){if(location.hash==='#'+s) render();else location.hash=s}
-const nav={iq:'IQ-тест',home:'Сегодня',plan:'План',games:'Игры',library:'Чтение',progress:'Прогресс'}
+const nav={iq:'Тест',home:'Сегодня',plan:'План',games:'Игры',library:'Чтение',progress:'Прогресс'}
 function header(){
- const active=({journeys:'plan',challenge:'home',play:'games',setup:'plan',test:'iq','online-test':'iq',unlock:'iq',report:'progress',review:'progress',result:'progress'})[route]||route
- $('#top').innerHTML='<div class="head"><a href="#iq" class="brand"><svg viewBox="0 0 34 34" width="32" height="32" aria-hidden="true"><rect width="34" height="34" rx="11" fill="var(--mint)"/><path d="M8 8v10a9 9 0 0 0 18 0V8M17 8v11" fill="none" stroke="#10161b" stroke-width="4"/></svg>Umforma</a><nav aria-label="Основное меню">'+Object.entries(nav).map(([id,t])=>'<a href="#'+id+'" '+(active===id?'aria-current="page"':'')+'>'+t+'</a>').join('')+'</nav><a class="config" href="#settings" aria-label="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" width="22" aria-hidden="true"><path d="M3 8h4m4 0h10M3 16h10m4 0h4"/><circle cx="9" cy="8" r="2"/><circle cx="15" cy="16" r="2"/></svg></a></div>'
+ const active=({journeys:'plan',challenge:'home',play:'games',game:'games',setup:'plan',test:'iq','online-test':'iq',unlock:'iq',report:'progress',review:'progress',result:'progress'})[route]||route
+ const logo='<a class="brand" href="#iq"><svg viewBox="0 0 42 36" width="38" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M22 18 32 1 42 18Z" fill="var(--mint)"/><path d="M5 22Q20 42 37 22" fill="none" stroke="currentColor" stroke-width="6"/></svg>Umforma</a>'
+ const links=Object.entries({...nav,settings:'Настройки'}).map(([id,t])=>'<a href="#'+id+'" '+(active===id?'aria-current="page"':'')+'>'+t+'</a>').join('')
+ const inSession=route==='online-test'||route==='play'
+ document.body.dataset.view=route
+ const theme=$('meta[name="theme-color"]')
+ if(theme)theme.content=route==='iq'?'#f6f2e7':'#141822'
+ $('#top').innerHTML='<div class="head">'+logo+'<button type="button" class="menuToggle" aria-expanded="false" aria-controls="sections">Меню</button><nav id="sections" aria-label="Основное меню">'+links+'</nav>'+(inSession?'':action('account','Аккаунт','accountLink'))+'</div>'
 }
+function toggleMenu(open){
+ const button=$('.menuToggle')
+ if(button)button.setAttribute('aria-expanded',String(open))
+}
+$('#top').addEventListener('click',e=>{
+ const button=e.target.closest('.menuToggle')
+ toggleMenu(button?.getAttribute('aria-expanded')==='false')
+ if(e.target.closest('[data-act="account"]'))openAccountDialog()
+})
+document.addEventListener('click',e=>{if(!e.target.closest('#top'))toggleMenu(false)})
+document.addEventListener('keydown',e=>{
+ if(e.key==='Escape'&&$('.menuToggle[aria-expanded="true"]')){toggleMenu(false);$('.menuToggle').focus()}
+})
 // A deformed sphere traced by meridians, drawn without bitmap assets.
 function atlas(){
  const {sin,cos,PI}=Math
@@ -105,7 +125,7 @@ function home(){
  const complete=b&&state.dailyPlan?.date===today()&&state.dailyPlan.tasks.every((_,i)=>done(state.dailyPlan,i))
  const cta=a?link(state.onlineAttemptId?'online-test':'test','Продолжить тест '+arrow):complete?link('progress','Посмотреть прогресс '+arrow):b?link('plan','К плану на сегодня '+arrow):link('setup','Составить план '+arrow)
  const title=a?'Тест можно<br>продолжить':complete?'На сегодня<br><em>всё готово</em>':b?'Время для<br>тренировки':'Тренируйте<br><em>мышление</em>'
- const sub=state.onlineAttemptId?'Откройте сохранённую попытку, чтобы продолжить с последнего вопроса.':complete?'Все задания плана выполнены. Новая тренировка появится завтра.':b?'Ваш фокус: '+goals[b.goal].toLowerCase()+'. В плане на сегодня около '+b.minutes+' минут практики.':'Проверьте пять навыков и получите свой план коротких тренировок на каждый день.'
+ const sub=state.onlineAttemptId?'Откройте сохранённую попытку, чтобы продолжить с последнего вопроса.':complete?'Все задания плана выполнены. Новая тренировка появится завтра.':b?'Ваш фокус: '+goals[b.goal].toLowerCase()+'. В плане на сегодня около '+b.minutes+' минут практики.':'Выберите навык и время на сегодня. Тренировки можно начать без теста.'
  return '<section class="hero"><div>'+small('<i></i> Лаборатория мышления')+'<h1>'+title+'</h1><p>'+sub+'</p><div class="actions">'+cta+link('games','Все игры','soft')+'</div></div>'+(orb??=atlas())+'</section>'+challengeCard()+journeysCard()+row('<h2>Быстрый старт</h2>',link('games','Все игры '+arrow,'textlink'))+'<div class="grid">'+['memory','matrix','focus'].map(gameCard).join('')+'</div>'
 }
 function gameCard(id){
@@ -117,7 +137,7 @@ function options(name,map,val){
 }
 function setup(edit=false){
  const o=state.onboarding||{goal:'balanced',minutes:10}
- return '<div class="narrow">'+page('Персональный план',edit?'Ваши предпочтения':'С чего начнём?',edit?'Новые настройки применятся к следующему плану.':latest()?'Выберите цель и время. На следующих тренировках учтём ваши результаты.':'Выберите цель и время. Тест из 30 заданий займёт примерно 8–12 минут. Результат бесплатный, подробный разбор за 19 ₽. Можно сразу начать практику.')+'<form id="prefs" class="panel"><fieldset><legend>На чём сделать акцент?</legend>'+options('goal',goals,o.goal)+'</fieldset><fieldset><legend>Сколько времени в день?</legend>'+options('minutes',{5:'5 минут',10:'10 минут',15:'15 минут'},o.minutes)+'</fieldset><div class="actions">'+(edit||latest()?'<button class="pill" value="plan">'+(edit?'Сохранить':'Составить план')+'</button>':'<button class="pill" value="test">Пройти тест '+arrow+'</button><button class="soft" value="plan">Сразу к плану</button>')+'</div></form></div>'
+ return '<div class="narrow">'+page('Персональный план',edit?'Ваши предпочтения':'С чего начнём?',edit?'Новые настройки применятся к следующему плану.':latest()?'Выберите цель и время. На следующих тренировках учтём ваши результаты.':'Выберите цель и время. Тест из 30 заданий займёт примерно 8–12 минут. Можно сразу начать практику.')+'<form id="prefs" class="panel"><fieldset><legend>На чём сделать акцент?</legend>'+options('goal',goals,o.goal)+'</fieldset><fieldset><legend>Сколько времени в день?</legend>'+options('minutes',{5:'5 минут',10:'10 минут',15:'15 минут'},o.minutes)+'</fieldset><div class="actions">'+(edit||latest()?'<button class="pill" value="plan">'+(edit?'Сохранить':'Составить план')+'</button>':'<button class="pill" value="test">Пройти тест '+arrow+'</button><button class="soft" value="plan">Сразу к плану</button>')+'</div></form></div>'
 }
 let creatingOnline=false,runId=0
 let selectedReport=null
@@ -142,6 +162,7 @@ function unavailable(){
 async function prepareTest(create){
  const current=++runId
  if(create&&!state.onlineAttemptId&&!state.onlineResult&&latest()&&!confirm('После завершения новой попытки прежний результат в этом браузере заменится. Начать?'))return
+ if(create&&route!=='online-test'){creatingOnline=true;return go('online-test')}
  main.innerHTML='<p role="status">Загружаем тест…</p>'
  try{
   const mode=await assessmentMode()
@@ -166,32 +187,55 @@ async function prepareTest(create){
  }catch{if(current===runId)unavailable()}
 }
 function testIntro(){
- return '<div class="narrow">'+page('30 заданий · 8–12 минут','Тест в формате IQ','Проверьте логику, память, внимание, скорость и устный счёт. В заданиях на память образец исчезнет через несколько секунд. Ответы сохраняются после каждого шага. Игровой тест не измеряет IQ.')+priceNote()+beginCTA()+'</div>'
+ return '<div class="narrow">'+page('30 заданий · 8–12 минут','Тест мышления','Проверьте логику, память, внимание, распознавание и устный счёт. В заданиях на память образец исчезнет через несколько секунд. Ответы сохраняются после каждого шага. Игровой тест не измеряет IQ.')+beginCTA()+'</div>'
 }
-function bars(domains){
- return Object.entries(labels).map(([k,l])=>{
+function bars(domains,names=labels){
+ return Object.entries(names).map(([k,l])=>{
  const d=domains[k]
  return '<div class="domain">'+row('<strong>'+l+'</strong>',d?.total?d.correct+' / '+d.total+' · '+d.percent+'%':'Нет данных')+progress(d?.percent||0,hues[k])+'</div>'
  }).join('')
 }
 function hasAccess(a){return currentOnline()?isReportUnlocked(a,currentOnline().attemptId):a.total===15||isReportUnlocked(a)}
-function preview(a){
- const r=publicReport(a)
- return '<div class="narrow"><section class="summaryBox"><div class="scoreRing" style="--pct:'+r.percent+'%"><b>'+r.percent+'%</b><span>точность</span></div><div>'+small(selectedReport?'Попытка · '+fmt(localDay(new Date(selectedReport.completedAt))):'Тест завершён')+'<h1>Верно '+r.correct+' из '+r.total+'</h1><p>Это доля верных ответов в этой попытке, не балл IQ.</p></div></section><section class="panel payTeaser">'+small('Подробный разбор')+'<h2>Какой навык оказался сильнее?</h2><p>Сравните точность по пяти навыкам и посмотрите, как решается каждое из '+r.total+' заданий.</p><div class="skillTags">'+Object.values(labels).map(l=>'<span>'+l+'</span>').join('')+'</div>'+link(reportRoute('unlock'),(selectedReport?'Проверить доступ · 19 ₽ ':'Открыть разбор за 19 ₽ ')+arrow)+'</section><div class="actions">'+link(state.onboarding?'plan':'setup','Перейти к тренировкам','soft')+link('iq','К тесту','textlink')+'</div></div>'
+// Display only complete, consistent aggregates. A previous release stored just the total.
+function profileOf(score){
+ if(!score?.domains)return null
+ const domains={}
+ let total=0,correct=0
+ for(const key of Object.keys(labels)){
+  const d=score.domains[key]
+  if(!Number.isSafeInteger(d?.total)||d.total<=0||d.total>score.total||!Number.isSafeInteger(d.correct)||d.correct<0||d.correct>d.total)return null
+  total+=d.total;correct+=d.correct
+  domains[key]=publicReport(d)
+ }
+ return total===score.total&&correct===score.correct?{...publicReport(score),domains}:null
+}
+function practice(profile){
+ if(!profile)return '<p>Здесь сохранился только общий результат. Выберите игру сами или пройдите тест ещё раз.</p>'+link('games','Выбрать игру '+arrow)
+ const ordered=Object.entries(profile.domains).sort(([,a],[,b])=>a.correct*b.total-b.correct*a.total)
+ const [first,score]=ordered[0]
+ const ties=ordered.filter(([,d])=>d.correct*score.total===score.correct*d.total)
+ const id={logic:'matrix',memory:'memory',attention:'focus',speed:'speed',arithmetic:'arithmetic'}[first]
+ const game=games[id]
+ const reason=ties.length===ordered.length?'Точность одинакова во всех разделах. Для разнообразия попробуйте игру на поиск закономерностей.':
+  (ties.length===1?'Самая низкая точность в разделе «'+testLabels[first]+'».':'Среди разделов с самой низкой точностью есть «'+testLabels[first]+'».')+' Начните с короткой тренировки.'
+ return '<section class="nextGame">'+small('Что попробовать дальше')+'<h2>'+game.title+'</h2><p>'+reason+'</p><p>'+game.description+'</p>'+link('game/'+id,'Настроить игру '+arrow)+'</section>'
 }
 function report(){
- const a=detailScore()
- if(!a)return latest()?preview(latest()):testIntro()
- return '<div class="narrow">'+page('Итоги теста','Верно '+a.correct+' из '+a.total,'Точность в этой попытке: '+a.percent+'%. Это результат конкретных заданий, а не балл IQ.')+'<div class="panel">'+bars(a.domains)+'</div><div class="actions">'+link(state.onboarding?'plan':'setup','Персональный план '+arrow)+link(reportRoute('review'),'Разобрать ответы','soft')+link('test',state.onlineAttemptId?'Продолжить тест':'Новая попытка','textlink')+'</div></div>'
+ const a=latest()
+ if(!a)return testIntro()
+ const r=publicReport(a),detail=detailScore(),profile=profileOf(a)||profileOf(detail)
+ return '<div class="narrow"><section class="summaryBox"><div class="scoreRing" style="--pct:'+r.percent+'%"><b>'+r.percent+'%</b><span>точность</span></div><div>'+small(selectedReport?'Попытка · '+fmt(localDay(new Date(selectedReport.completedAt))):'Тест завершён')+'<h1>Верно '+r.correct+' из '+r.total+'</h1><p>Это точность в одной попытке, а не балл IQ.</p></div></section>'+
+ (profile?'<section class="breakdown"><h2>По разделам</h2>'+bars(profile.domains,testLabels)+'<p>В каждом разделе всего несколько заданий. Сравнивайте попытки между собой, а не с другими людьми.</p></section>':'')+practice(profile)+
+ '<div class="actions">'+link(state.onboarding?'plan':'setup','Перейти к плану','soft')+(detail?.review?link(reportRoute('review'),'Разобрать ответы','soft'):'')+link('test',state.onlineAttemptId?'Продолжить тест':'Новая попытка','textlink')+'</div></div>'
 }
 function review(){
  const a=detailScore()
- if(!a)return latest()?preview(latest()):testIntro()
- return '<div class="narrow">'+page('Тест','Разбор ответов')+row(link(reportRoute('report'),'← Профиль навыков','textlink'),link('plan','К тренировкам '+arrow,'textlink'))+group(a.review.map((r,i)=>'<details class="panel"><summary>'+num(i+1)+' · '+labels[r.domain]+' · '+(r.correct?'Верно':'Ошибка')+'</summary>'+(r.stimulus?'<p>'+esc(r.stimulus)+'</p>':'')+'<h3>'+esc(r.prompt)+'</h3><p>Ваш ответ: '+esc(r.options[r.selected])+'</p><strong>Правильный ответ: '+esc(r.options[r.answer])+'</strong><p>'+esc(r.explanation)+'</p></details>').join(''))+'</div>'
+ if(!a)return report()
+ return '<div class="narrow">'+page('Тест','Разбор ответов')+row(link(reportRoute('report'),'← Профиль навыков','textlink'),link('plan','К тренировкам '+arrow,'textlink'))+group(a.review.map((r,i)=>'<details class="panel"><summary>'+num(i+1)+' · '+testLabels[r.domain]+' · '+(r.correct?'Верно':'Ошибка')+'</summary>'+(r.stimulus?'<p>'+esc(r.stimulus)+'</p>':'')+'<h3>'+esc(r.prompt)+'</h3><p>Ваш ответ: '+esc(r.options[r.selected])+'</p><strong>Правильный ответ: '+esc(r.options[r.answer])+'</strong><p>'+esc(r.explanation)+'</p></details>').join(''))+'</div>'
 }
 function daily(){
  if(state.dailyPlan?.date!==today()){
-  state.dailyPlan=buildPlan({...state.onboarding,history:state.history,assessment:state.onlineResult?detailScore():state.assessment,date:today()})
+  state.dailyPlan=buildPlan({...state.onboarding,history:state.history,assessment:state.onlineResult?profileOf(state.onlineResult.summary)||detailScore():state.assessment,date:today()})
   persist()
  }
  return state.dailyPlan
@@ -241,7 +285,7 @@ function result(){
 function reportHistory(){
  const entries=Array.isArray(state.testLog)?state.testLog.filter(validEntry):[]
  if(!entries.length)return ''
- return '<h2>История тестов</h2><p>Здесь видны последние 50 попыток. Для онлайн-тестов можно проверить доступ к разбору.</p><div class="panel history">'+entries.slice(-50).reverse().map(x=>{
+ return '<h2>История тестов</h2><p>Здесь видны последние 50 попыток.</p><div class="panel history">'+entries.slice(-50).reverse().map(x=>{
   const date=new Date(x.completedAt).toLocaleString('ru-RU',{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})
   const result='<strong>'+x.correct+'/'+x.total+' · '+Math.round(x.correct*100/x.total)+'%</strong>'
   return reusable(x)?link('report/'+x.completedAt,row('<span>'+date+'</span>',result+arrow),'historyLink'):row('<span>'+date+'</span>',result)
@@ -286,22 +330,18 @@ function render(){
  if(['report','review','unlock'].includes(route)&&args.length){
   const entry=Array.isArray(state.testLog)&&state.testLog.find(x=>validEntry(x)&&reusable(x)&&String(x.completedAt)===args[0])
   if(!entry)return go('progress')
-  selectedReport={summary:publicReport(entry),attemptId:entry.attemptId,completedAt:entry.completedAt}
+  const recent=state.onlineResult
+  const match=recent?.attemptId===entry.attemptId&&recent.summary.total===entry.total&&recent.summary.correct===entry.correct
+  selectedReport={summary:match?recent.summary:publicReport(entry),attemptId:entry.attemptId,completedAt:entry.completedAt}
  }
  if(route!=='online-test')creatingOnline=false
  header()
  const pages={iq,home,challenge:challengePage,setup:()=>setup(),edit:()=>setup(true),plan,report,review,games:catalogue,game:details,progress:stats,settings,result}
- document.title=route==='iq'?'Онлайн-тест в формате IQ · 30 заданий | Umforma':(nav[route]||({journeys:'Программы',unlock:'Подробный разбор','online-test':'Тест',test:'Тест',game:'Игра',play:'Тренировка',report:'Результаты',settings:'Настройки'})[route]||'Тренировки мышления')+' · Umforma'
+ document.title=route==='iq'?'Тест мышления: 30 заданий и игры | Umforma':(nav[route]||({journeys:'Программы',unlock:'Подробный разбор','online-test':'Тест',test:'Тест',game:'Игра',play:'Тренировка',report:'Результаты',settings:'Настройки'})[route]||'Тренировки мышления')+' · Umforma'
  window.scrollTo(0,0)
  main.focus({preventScroll:true})
  if(route==='online-test'||route==='test')return prepareTest(false)
- if(route==='unlock'&&latest()){
-  if(detailScore())return go(reportRoute('review'))
-  dispose=mountOffer(main,{assessment:latest(),attemptId:currentOnline()?.attemptId,receipt:currentOnline()?null:state.assessmentReceipt??null,backHref:'#'+reportRoute('report'),reviewHref:'#'+reportRoute('review'),onUnlocked:()=>go(reportRoute('review'))})
-  if(typeof dispose!=='function')dispose=null
-  return
- }
- if(route==='unlock')return go('iq')
+ if(route==='unlock')return go(reportRoute('report'))
  if(route==='journeys'){
   dispose=mountJourneys(main,{segments:args,state,onSave:persist})
   return
@@ -348,7 +388,7 @@ main.addEventListener('click',e=>{
  }
 })
 document.addEventListener('keydown',e=>{
- if((route==='test'||route==='online-test')&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&/^[1-9]$/.test(e.key))main.querySelectorAll('.answer')[Number(e.key)-1]?.click()
+ if((route==='test'||route==='online-test')&&!document.querySelector('dialog[open]')&&!e.defaultPrevented&&!e.target.closest?.('input, textarea, select, [contenteditable]')&&!e.repeat&&!e.metaKey&&!e.ctrlKey&&!e.altKey&&/^[1-9]$/.test(e.key))main.querySelectorAll('.answer')[Number(e.key)-1]?.click()
 })
 $('.skip').addEventListener('click',e=>{e.preventDefault();main.focus()})
 window.addEventListener('hashchange',render)
@@ -357,18 +397,18 @@ window.addEventListener('hashchange',render)
 const marks=['Круг','Треугольник','Ромб','Квадрат']
 const markPaths=['<circle cx="18" cy="18" r="13"/>','<path d="M18 3 34 31H2Z"/>','<path d="M18 1 35 18 18 35 1 18Z"/>','<rect x="5" y="5" width="26" height="26" rx="4"/>']
 function mark(i){
- return '<svg viewBox="0 0 36 36" role="img" width="32" aria-label="'+marks[i]+'" fill="'+['#9ef0cd','#b9acff','#ffcd88','#98d5ff'][i]+'">'+markPaths[i]+'</svg>'
+ return '<svg viewBox="0 0 36 36" role="img" width="32" aria-label="'+marks[i]+'" fill="'+['#233cbb','#c73f20','#1c2231','#087661'][i]+'">'+markPaths[i]+'</svg>'
 }
 function warmup(){
- return '<section class="panel warmup">'+small('Разминка · вне зачёта')+'<h2>Какой фигуры не хватает?</h2><div class="shapeGrid" role="group" aria-label="Три ряда фигур">'+[0,1,2,1,2,0,2,0].map(i=>'<div>'+mark(i)+'</div>').join('')+'<div id="missing">?</div></div><div class="shapeAnswers">'+[2,0,3,1].map(i=>action('sample:'+i,mark(i),'pickShape')).join('')+'</div><p id="sampleNote" role="status">Нажмите на фигуру, чтобы проверить себя.</p></section>'
+ const cells=[0,1,2,1,2,0,2,0].map(i=>'<div>'+mark(i)+'</div>').join('')
+ const answers=[2,0,3,1].map(i=>'<button type="button" class="pickShape" aria-label="'+marks[i]+'" aria-pressed="false" data-act="sample:'+i+'">'+mark(i)+'</button>').join('')
+ return '<div class="warmup"><div class="shapeGrid" role="group" aria-label="Три ряда фигур. В последнем ряду пропуск.">'+cells+'<div id="missing">?</div></div><div class="shapeAnswers" role="group" aria-label="Выберите недостающую фигуру">'+answers+'</div><p id="sampleNote" role="status">Выберите одну из четырёх фигур.</p></div>'
 }
 function answerSample(id){
  $('#missing').innerHTML=mark(id)
+ $('.warmup').dataset.answer=id===1?'correct':'retry'
  main.querySelectorAll('.pickShape').forEach(el=>el.setAttribute('aria-pressed',String(el.dataset.act==='sample:'+id)))
- $('#sampleNote').textContent=id===1?'Верно! В каждом ряду фигуры сдвигаются на одну позицию влево.':'Попробуйте ещё раз. Сравните набор фигур в каждой строке.'
-}
-function priceNote(){
- return '<p class="priceNote"><strong>Бесплатно:</strong> число верных ответов и точность.<br>Подробный разбор по навыкам <strong>за 19 ₽</strong>.</p>'
+ $('#sampleNote').textContent=id===1?'Верно! В каждом ряду фигуры сдвигаются на одну позицию влево.':'Попробуйте ещё. В каждом ряду три разные фигуры из первого ряда.'
 }
 function beginCTA(){
  if(state.onlineAttemptId)return link('online-test','Продолжить тест '+arrow)
@@ -376,14 +416,14 @@ function beginCTA(){
 }
 function iq(){
  const full=latest()
- const sampleNotes=Object.entries(labels).map(([domain,label])=>{
+ const sampleNotes=Object.entries(testLabels).map(([domain,label])=>{
   const q=skillExamples[domain]
   return '<details class="skillSample" style="--hue:'+hues[domain]+'"><summary>'+label+'</summary>'+(q.stimulus?'<p>'+esc(q.stimulus)+'</p>':'')+'<h3>'+esc(q.prompt)+'</h3><p><strong>'+esc(q.answer)+'</strong> · '+esc(q.explanation)+'</p></details>'
  }).join('')
- return '<section class="iqLead"><div>'+small('<i></i> Тест в формате IQ')+'<h1>Как работает<br><em>ваше мышление?</em></h1><p class="lede">Найдите закономерности, удержите в памяти детали и проверьте себя в устном счёте.</p><div class="iqFacts"><span>30 заданий</span><span>≈ 8–12 минут</span><span>Без регистрации</span></div>'+priceNote()+'<div class="actions">'+beginCTA()+(full?link('report','Мой результат','soft'):'')+'</div>' +'<p class="fineprint">Это игровой тест, а не научное измерение IQ.</p></div>'+warmup()+'</section>'+
- '<section class="iqSteps"><div>'+small('01 · Тест')+'<h3>От простого к сложному</h3><p>Выбирайте один ответ из четырёх. На память даётся несколько секунд, остальные задачи решайте в своём темпе.</p></div><div>'+small('02 · Бесплатно')+'<h3>Ваш результат</h3><p>Сразу после теста вы увидите, сколько заданий решили верно и какой процент ответов точный.</p></div><div>'+small('03 · По желанию · 19 ₽')+'<h3>Разбор по пяти навыкам</h3><p>Сравните свои результаты и разберите каждое решение, в том числе задания, в которых ошиблись.</p></div></section>'+
- '<div class="split iqBelow"><section><h2>Примеры заданий</h2>'+sampleNotes+'</section><section class="panel"><h2>Можно сделать паузу</h2><p>После каждого ответа прогресс сохраняется в этом браузере. Продолжите с того же места на этом устройстве. После выбора изменить ответ нельзя.</p>'+priceNote()+'<div class="actions">'+beginCTA()+'</div></section></div>'+
- row('<h2>Тренировки без теста</h2>',link('home','Все тренировки '+arrow,'textlink'))+challengeCard()+journeysCard()+'<div class="grid">'+['memory','matrix','focus'].map(gameCard).join('')+'</div>'
+ return '<section class="cover"><div class="riddle">'+small('Разминка · вне зачёта')+'<h1>Какой фигуры<br><em>не хватает?</em></h1></div>'+warmup()+
+ '<div class="invitation"><h2>Тест мышления</h2><p>30 заданий · 8–12 минут · Без регистрации</p><div class="actions">'+beginCTA()+(full?link('report','Мой результат','soft'):link('games','Сразу к играм','textlink'))+'</div><p class="fineprint">Узнайте, сколько задач решили верно. Тест не измеряет IQ.</p></div></section>'+
+ '<div class="split iqBelow"><section><h2>Что будет в тесте</h2>'+sampleNotes+'</section><section><h2>Как проходить</h2><p>Выберите один из четырёх ответов. Изменить его после отправки нельзя. В заданиях на память образец исчезнет через несколько секунд.</p><p>После каждого ответа мы сохраняем ваш прогресс. Вернуться к тесту можно в этом браузере в течение суток с начала попытки.</p>'+link('setup','Составить план без теста '+arrow,'textlink')+'</section></div>'+
+ '<section class="gameIndex">'+row('<h2>Игры</h2>',link('games','Все игры '+arrow,'textlink'))+['memory','matrix','focus'].map((id,i)=>link('game/'+id,'<span>'+num(i+1)+'</span><strong>'+games[id].title+'</strong><span>'+labels[games[id].domain]+'</span>'+arrow,'gameRow')).join('')+'</section>' 
 }
 
 render()

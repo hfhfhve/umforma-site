@@ -142,9 +142,11 @@ function generate(id,d,r,shouldPress) {
       rows[1]=[a,b,[a+b,a-b,a*b,2*a+b,a+2*b][op]]
     }
     const col=d>=4?r(0,2):2
+    const [a,b,c]=rows[2]
+    const expression=[a+' + '+b,a+' − '+b,a+' × '+b,'2 × '+a+' + '+b,a+' + 2 × '+b][op]
     const answer=rows[2][col]
     rows[2][col]=null
-    return numbers(answer,{question:'Какое число пропущено?',hint:'Во всех строках действует одно правило слева направо.',rows,why:rules[op]})
+    return numbers(answer,{question:'Какое число пропущено?',hint:'Во всех строках действует одно правило слева направо.',rows,ruleIndex:op,why:rules[op]+' '+expression+' = '+c+'.'})
   }
   if (id==='sequence') {
     const a=r(2,5*d+20), b=r(1,3+d), c=b+r(1,d+1)
@@ -155,8 +157,9 @@ function generate(id,d,r,shouldPress) {
       const v=values.at(-1)
       values.push([v+b,v-b,v+(i%2?c:b),v+(i+1)*b,v*2+b][n])
     }
-    const answer=values.pop()
-    return numbers(answer,{question:'Какое число идёт дальше?',values,why:'Правило: '+rule+'.'},[answer-b,answer+b,answer+c])
+    const answer=values.pop(), last=values.at(-1), step=answer-last
+    const action=n===4?' × 2 + '+b:(step<0?' − ':' + ')+Math.abs(step)
+    return numbers(answer,{question:'Какое число идёт дальше?',values,ruleIndex:n,why:'Правило: '+rule+'. '+last+action+' = '+answer+'.'},[answer-b,answer+b,answer+c])
   }
   if (id==='memory'){
     const size=[3,3,4,4,5][d-1]
@@ -187,7 +190,10 @@ function generate(id,d,r,shouldPress) {
     [a+' + '+b,a+b],[(a+b)+' − '+b,a],[b+' × '+c,b*c],[(b*c)+' ÷ '+c,b],
     [a+' + '+b+' × '+c,a+b*c],['('+a+' + '+b+') × '+c,(a+b)*c]
   ][r(0,[1,1,3,4,5][d-1])]
-  return numbers(answer,{question:'Сколько получится?',exp,why:exp+' = '+answer+'.'},[answer+10,answer-10,answer+r(-3,3)])
+  const why=exp.startsWith('(')?'Сначала скобки: '+a+' + '+b+' = '+(a+b)+'. '+(a+b)+' × '+c+' = '+answer+'.':
+    exp.includes(' + ')&&exp.includes(' × ')?'Сначала умножение: '+b+' × '+c+' = '+(b*c)+'. '+a+' + '+(b*c)+' = '+answer+'.':
+    exp+' = '+answer+'.'
+  return numbers(answer,{question:'Сколько получится?',exp,why},[answer+10,answer-10,answer+r(-3,3)])
 }
 
 export function buildGameRounds({game,difficulty,rounds,seed=Math.random()}){
@@ -212,9 +218,48 @@ export function buildGameRounds({game,difficulty,rounds,seed=Math.random()}){
   })
 }
 
+// Practice only: vary the rule within the selected level, not the level
+// recorded in history. Seeded challenges still use buildGameRounds verbatim.
+export function buildPracticeRounds(config) {
+  const count=bound(config.rounds,5,50), game=config.game
+  if(count===1||game==='inhibit') return buildGameRounds(config)
+  const pool=buildGameRounds({...config,rounds:Math.min(50,count*4)})
+  const groups=new Map()
+  for(const q of pool){
+    const type=q.exp?.replace(/\d+/g,'#') ?? q.turns ?? q.reverse ??
+      (q.symbol?q.cue+':'+(q.symbol===q.word):
+      q.ruleIndex!=null?q.ruleIndex:
+      game==='speed'?q.answer:game==='focus'?q.options[q.answer]:0)
+    if(!groups.has(type)) groups.set(type,[])
+    groups.get(type).push(q)
+  }
+  // Deal one item per family before repeating a family. Within each
+  // session, start with lighter tasks, finish with multi-step ones.
+  const deck=[]
+  while(deck.length<count){
+    for(const group of groups.values()){
+      if(group.length) deck.push(group.shift())
+      if(deck.length===count) break
+    }
+  }
+  function load(q){
+    if(q.rows) return (q.rows[2][2]===null?0:1000)+Math.max(...q.rows.flat(),q.answer)
+    if(q.exp) return q.exp.split(' ').length*1000+q.answer
+    if(q.symbol) return Number(q.symbol!==q.word)+2*Number(q.cue==='word')
+    if(q.links) return Number(q.reverse)
+    if(q.bits) return q.turns===2?1:0
+    if(game==='sequence') return Math.abs(q.values.at(-1)-q.answer)
+    if(game==='memory') return new Set(q.answer.map(i=>Math.floor(i/q.size))).size
+    if(game==='sum') return q.target
+    if(q.scale) return q.scale.k
+    return 0
+  }
+  return deck.sort((a,b)=>load(a)-load(b))
+}
+
 export function mountGame(root,config){
   const {game,onComplete=()=>{},onExit=()=>{}}=config
-  const deck=buildGameRounds(config), total=deck.length, meta=GAME_META[game]
+  const deck=config.seed===undefined?buildPracticeRounds(config):buildGameRounds(config), total=deck.length, meta=GAME_META[game]
   const nback=game==='nback', pairs=game==='pairs', sum=game==='sum', inhibit=game==='inhibit'
   const rotation=game==='rotation'
   const memory=game==='memory', focus=game==='focus', speed=game==='speed'
@@ -293,13 +338,14 @@ export function mountGame(root,config){
       const {a,b,k,left}=q.scale
       return '<div class="ug-scale"><p aria-label="Один треугольник весит '+a+'">▲ = '+a+'</p><div><span>'+left+'</span><span aria-label="'+k+' треугольников, плюс '+b+', плюс один круг">'+('▲'.repeat(k))+'<br>+ '+b+' + ●</span></div></div>'
     }
-    if(speed) return '<div class="ug-code">'+q.values.map(v=>'<div aria-label="'+v.split('').join(' ')+'">'+v+'</div>').join('')+'</div>'
+    if(speed) return '<div class="ug-code">'+q.values.map(v=>'<div aria-label="'+v.split('').join(' ')+'">'+
+      Array.from(v,(digit,i)=>evaluated&&q.values[0][i]!==q.values[1][i]?'<mark>'+digit+'</mark>':digit).join('')+'</div>').join('')+'</div>'
     if(q.values) return '<div class="ug-series">'+q.values.map(n=>'<span>'+n+'</span>').join('')+'<strong>?</strong></div>'
     return '<div class="ug-sum">'+q.exp+'</div>'
   }
   function equation(){
     const [a,b]=[...chosen].map(i=>q.options[i])
-    return (a??'…')+' + '+(b??'…')+' = '+q.target
+    return (a??'…')+' + '+(b??'…')+' = '+(evaluated?a+b:q.target)
   }
   function choices(){
     if(inhibit) return '<button class="btn ug-cta" data-pick="0" '+(evaluated?'disabled':'')+'>Нажать · Пробел</button>'
@@ -310,13 +356,27 @@ export function mountGame(root,config){
       return '<button class="game-choice'+mark+'" data-pick="'+i+'" '+pressed+(evaluated?'disabled':'')+'><kbd aria-hidden="true">'+(i+1)+'</kbd>'+(rotation?tile(v):v)+'</button>'
     }).join('')+'</div>'
   }
+  function feedback(){
+    const {ok,timeout}=evaluated
+    const picked=[...chosen]
+    if(memory){
+      const matches=q.answer.filter(x=>chosen.has(x)).length
+      return 'Совпадений: '+matches+' из '+q.answer.length+'.'+(ok?'':' Плюс — пропущенная звезда, крестик — лишняя.')
+    }
+    if(focus) return q.why+' Ряд '+(1+Math.floor(q.answer/q.size))+', столбец '+(1+q.answer%q.size)+'.'
+    if(sum) return (ok?'':'Ваша сумма: '+picked.reduce((acc,i)=>acc+q.options[i],0)+'. ')+q.why
+    if(inhibit) return q.why
+    if(rotation) return (ok?'':'Вы выбрали №'+(picked[0]+1)+'. ')+q.why
+    const yours=timeout||ok?'':'Ваш ответ: '+q.options[picked[0]]+'. '
+    return yours+(q.rows?'Пропущено число '+q.answer+'. ':'')+q.why
+  }
   function render(){
     const ready=phase==='ready', showing=phase==='show', stream=phase==='stream', study=phase==='study'
     const title=study?'Запомните пары':stream?'Запомните последние буквы':ready?meta.title:showing?'Запомните звёзды':q.question
     const hint=study?'Свяжите каждого героя с предметом. Когда будете готовы, спрячьте список.':inhibit&&ready?'Нажмите, если '+q.rule+'. Иначе не нажимайте до конца отсчёта.':stream?'В конце вспомните букву за '+q.lag+(q.lag===1?' шаг':' шага')+' до последней. Листайте в своём темпе.':ready?(memory?'Посмотрите на поле, затем отметьте те же клетки по памяти.':'Если цифры совпадают, выбирайте «Да», иначе «Нет».') : showing?'Звёзды скоро исчезнут.':memory?'Отметьте клетки, в которых были звёзды.':q.hint||''
     let html='<header><button class="ug-exit" data-act="exit">← Выйти</button><span>'+meta.title+'</span><b>'+(index+1)+' / '+total+'</b></header>'+
       '<progress max="'+total+'" value="'+(index+Number(evaluated))+'" aria-label="Завершено заданий"></progress>'+
-      '<h2 tabindex="-1">'+title+'</h2>'+(hint?'<p>'+hint+'</p>':'')
+      '<h2 id="ug-question" tabindex="-1">'+title+'</h2>'+(hint?'<p id="ug-instruction">'+hint+'</p>':'')
     if(study){
       html+='<dl class="ug-links">'+q.links.map(([name,thing])=>'<div><dt>'+name+'</dt><dd>'+thing+'</dd></div>').join('')+
         '</dl><button class="btn ug-cta" data-act="hidepairs">Спрятать пары</button>'
@@ -330,13 +390,13 @@ export function mountGame(root,config){
     } else {
       if(showing||(speed||inhibit)&&!evaluated) html+='<div class="ug-clock"><progress aria-label="Осталось времени" max="1" value="1"></progress><span>'+seconds()+'</span></div>'
       html+=memory||focus?gridMarkup():puzzle()+choices()
-      if(sum&&phase==='play') html+='<button class="btn ug-cta" data-act="check" disabled>Выберите два числа</button>'
-      if(memory&&phase==='play') html+='<button class="btn ug-cta" data-act="check" disabled>Отмечено: 0 из '+q.answer.length+'</button>'
+      if(sum&&phase==='play') html+='<button class="btn ug-cta" data-act="check" aria-live="polite" disabled>Выберите два числа</button>'
+      if(memory&&phase==='play') html+='<button class="btn ug-cta" data-act="check" aria-live="polite" disabled>Отмечено: 0 из '+q.answer.length+'</button>'
       if(evaluated){
         const {ok,timeout}=evaluated
-        const msg=memory?'Совпадений: '+q.answer.filter(x=>chosen.has(x)).length+' из '+q.answer.length+'.':(ok||focus||sum||rotation||inhibit?'':'Ответ: '+q.answer+'. ')+q.why
-        html+='<div class="ug-note '+(ok?'good':'bad')+'" role="status"><b>'+(ok?'Верно!':timeout?'Время вышло':'Не совсем')+'</b> '+msg+'</div>'+
-          '<button class="btn ug-cta" data-act="next">'+(index+1===total?'Результат':'Дальше')+'</button>'
+        const msg=feedback()
+        html+='<div id="ug-feedback" class="ug-note '+(ok?'good':'bad')+'" role="status"><b>'+(ok?'Верно!':timeout?'Время вышло':'Не совсем')+'</b> '+msg+'</div>'+
+          '<button class="btn ug-cta" data-act="next" aria-describedby="ug-feedback">'+(index+1===total?'Результат':'Дальше')+'</button>'
       }
     }
     if(!ready&&!showing&&!evaluated&&(focus||memory)){
@@ -344,7 +404,12 @@ export function mountGame(root,config){
     }
     section.innerHTML=html
     const target=study?$('[data-act=hidepairs]'):stream?$('[data-act=advance]'):evaluated?$('[data-act=next]'):ready?$('[data-act=start]'):showing?$('h2'):$('[data-pick]')
+    if(!evaluated&&target&&target!==$('h2')){
+      target.setAttribute('aria-describedby','ug-question'+(hint?' ug-instruction':''))
+    }
     target?.focus({preventScroll:true})
+    if(evaluated) target?.scrollIntoView?.({block:'nearest'})
+    else if(!stream&&section.getBoundingClientRect?.().top<0) section.scrollIntoView?.({block:'start'})
   }
   const seconds=()=>((q.ms*(extended?2:1))/1000).toLocaleString('ru-RU')+' с'
   function tick(){
@@ -391,7 +456,16 @@ export function mountGame(root,config){
     const button=$('[data-pick="'+i+'"]')
     if(chosen.has(i)) chosen.delete(i)
     else if(chosen.size<q.answer.length) chosen.add(i)
+    else {
+      $('[data-act=check]').textContent='Проверить · для замены снимите отметку'
+      return
+    }
     button.setAttribute('aria-pressed',String(chosen.has(i)))
+    if(memory){
+      const selected=chosen.has(i)
+      button.textContent=selected?'✦':'·'
+      button.setAttribute('aria-label','Строка '+(1+Math.floor(i/q.size))+', столбец '+(1+i%q.size)+', '+(selected?'отмечено':'пусто'))
+    }
     if(sum) $('.ug-equation').textContent=equation()
     const check=$('[data-act=check]')
     check.disabled=chosen.size!==q.answer.length
@@ -465,3 +539,4 @@ export function mountGame(root,config){
   begin()
   return cleanup
 }
+

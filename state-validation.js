@@ -69,12 +69,29 @@ function library(content) {
       && x.answers.every((v,i)=>between(v,0,quiz.questions[i].choices.length-1))
   })
 }
+const profileDomains = ['logic','memory','attention','speed','arithmetic']
+function validOnlineSummary(s) {
+  if (!metric(s,30) || s.total!==30) return false
+  const allowed=['total','correct','percent','domains']
+  if (Object.keys(s).some(k=>!allowed.includes(k))) return false
+  if (!Object.hasOwn(s,'domains')) return Object.keys(s).length===3
+  const profile=s.domains
+  if (!record(profile) || Object.keys(profile).length!==profileDomains.length) return false
+  let total=0,correct=0
+  for (const domain of profileDomains) {
+    if (!Object.hasOwn(profile,domain)) return false
+    const m=profile[domain]
+    if (!record(m) || Object.keys(m).length!==2 || !Object.hasOwn(m,'correct') ||
+      !Object.hasOwn(m,'total') || !between(m.total,1,30) || !between(m.correct,0,m.total)) return false
+    total+=m.total; correct+=m.correct
+  }
+  return total===s.total && correct===s.correct
+}
 function validTestMeta(s) {
   const pointer = id => typeof id==='string' && /^[A-Za-z0-9_-]{10,100}$/.test(id)
   const o = s.onlineResult
   if (s.onlineAttemptId!=null && !pointer(s.onlineAttemptId)) return false
-  if (o!=null && (!record(o) || !pointer(o.attemptId) || !metric(o.summary,30) ||
-    o.summary.total!==30 || Object.keys(o).length!==2 || Object.keys(o.summary).length!==3)) return false
+  if (o!=null && (!record(o) || !pointer(o.attemptId) || !validOnlineSummary(o.summary) || Object.keys(o).length!==2)) return false
   return s.testLog===undefined || (Array.isArray(s.testLog) && s.testLog.length<=50 &&
     s.testLog.every(r=>record(r) && (r.attemptId===undefined ? Object.keys(r).length===3 : Object.keys(r).length===4 && pointer(r.attemptId) && r.total===30) && [15,30].includes(r.total) &&
       between(r.correct,0,r.total) && between(r.completedAt,1,8640000000000000)))
