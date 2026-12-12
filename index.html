@@ -1,28 +1,99 @@
 <!doctype html>
 <html lang="ru">
 <head>
-<meta charset="UTF-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self' https://api.umforma.ru; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src 'self' blob:; object-src 'none'; base-uri 'none'; form-action 'self'">
-<meta name="referrer" content="no-referrer">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-<meta name="theme-color" content="#f6f2e7">
-<title>Тест мышления: 30 заданий и игры | Umforma</title>
-<meta name="description" content="Попробуйте задачу на логику, пройдите тест из 30 заданий и тренируйте память, внимание и устный счёт в играх. Тест не измеряет IQ.">
-<link rel="canonical" href="https://umforma.ru/">
-<meta property="og:url" content="https://umforma.ru/">
-<meta property="og:title" content="Тест мышления и игры | Umforma">
-<meta property="og:description" content="Начните с одной головоломки. В полном тесте 30 заданий на пять навыков.">
-<meta property="og:type" content="website">
-<link rel="icon" href="./icon.svg">
-<link rel="manifest" href="./app.webmanifest">
-<link rel="stylesheet" href="./style.css">
-<link rel="stylesheet" href="./games.css">
-<script type="module" src="./app.js"></script>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; style-src 'self'; script-src 'self'; img-src 'self' data:; object-src 'none'; base-uri 'none'; form-action 'none'">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#f6f2e7">
+  <title>Тесты на логику, внимание и привычки | Umforma</title>
+  <meta name="description" content="Решите задачи на логику, проверьте внимание или разберитесь, что мешает сосредоточиться. Короткие тесты с результатом и советом в конце.">
+  <link rel="canonical" href="https://umforma.ru/">
+  <meta property="og:url" content="https://umforma.ru/">
+  <meta property="og:title" content="Короткие тесты о том, как вы думаете | Umforma">
+  <meta property="og:description" content="Выберите тему: от логики и счёта до повседневных привычек. Посмотрите пример результата до начала теста.">
+  <meta property="og:type" content="website">
+  <link rel="icon" href="./icon.svg">
+  <link rel="stylesheet" href="./landing.css">
+  <script type="module" src="./landing.js"></script>
 </head>
-<body data-view="iq">
-<a class="skip" href="#main">К содержанию</a>
-<header id="top"></header>
-<div id="notice" role="status"></div>
-<main id="main" tabindex="-1"><section class="riddle"><div class="eyebrow">Разминка · вне зачёта</div><h1>Какой фигуры<br><em>не хватает?</em></h1><p>Тест мышления · 30 заданий · 8–12 минут · Без регистрации</p></section><noscript>Включите JavaScript, чтобы начать тренировку.</noscript></main>
-<footer><span>Umforma</span><a href="./methodology.html">Как считаем результат</a><a href="./privacy.html">Конфиденциальность</a><a href="https://github.com/hfhfhve/umforma-site/issues">Сообщить об ошибке (публично)</a><a href="#settings">Настройки и данные</a></footer>
-</body></html>
+<body>
+  <a class="skip" href="#catalog">Перейти к тестам</a>
+  <header class="mast">
+    <a class="brand" href="./"><svg viewBox="0 0 42 36" width="38" aria-hidden="true"><circle cx="10" cy="10" r="9" fill="currentColor"/><path d="M22 18 32 1 42 18Z" fill="#233cbb"/><path d="M5 22Q20 42 37 22" fill="none" stroke="currentColor" stroke-width="6"/></svg>Umforma</a>
+    <nav aria-label="На странице">
+      <a href="#catalog">Все тесты</a>
+      <a href="#example" data-example-link hidden>Пример результата</a>
+    </nav>
+  </header>
+  <main>
+    <section class="lead" aria-labelledby="headline">
+      <div class="opening">
+        <p class="folio" id="featuredLabel">Тест на логику</p>
+        <h1 id="headline">Как у вас<br><em>с логикой?</em></h1>
+      </div>
+      <svg class="portrait" viewBox="0 0 480 410" aria-hidden="true" focusable="false">
+        <defs>
+          <pattern id="hatch" width="7" height="7" patternUnits="userSpaceOnUse" patternTransform="rotate(32)">
+            <path d="M0 0V7" stroke="#1c2231" stroke-width="2.5"/>
+          </pattern>
+          <clipPath id="bust"><path d="M151 383L180 309L125 309Q105 309 105 287L105 247H70L114 174C114 89 180 33 267 33C364 33 421 106 410 197Q405 251 345 298L368 383Z"/></clipPath>
+        </defs>
+        <circle cx="280" cy="204" r="180" fill="#e3dbbf"/>
+        <circle cx="273" cy="203" r="190" fill="none" stroke="#1c2231" stroke-width="1.5" stroke-dasharray="1 9" stroke-linecap="round"/>
+        <g clip-path="url(#bust)">
+          <path fill="#233cbb" d="M50 0H436V390H50Z"/>
+          <path d="M100 291L306 237 127 386H79Z" fill="#15246d"/>
+          <path d="M219 382L376 260V390Z" fill="#1c2231"/>
+          <path d="M118 177Q151 137 191 174Q155 212 118 177" fill="#f6f2e7"/>
+          <circle cx="145" cy="175" r="14" fill="#1c2231"/>
+          <circle cx="140" cy="172" r="4" fill="#f6f2e7"/>
+          <path d="M106 269H139" fill="none" stroke="#f6f2e7" stroke-width="5"/>
+          <path d="M170 126V30H377V219H267V111H321V168H294M200 141V60H349V194H238V85H293M222 212H177V247H323" stroke="#f6f2e7" stroke-width="10" fill="none"/>
+          <circle cx="297" cy="165" r="15" fill="#fead52"/>
+          <path d="M324 219H436V263H324Z" fill="#233cbb"/>
+        </g>
+        <path d="M243 383L373 279 402 383Z" fill="url(#hatch)"/>
+        <path d="M24 383H455" stroke="#1c2231" stroke-width="2"/>
+        <path d="M35 177H115" stroke="#1c2231" stroke-width="1.8" stroke-dasharray="4 5"/>
+        <path d="M30 142L36 168 58 154 44 175 70 180 44 185 58 207 36 192 30 219 25 192 3 207 17 185 0 180 17 175 3 154 25 168Z" fill="#ce4224"/>
+        <circle cx="378" cy="76" r="48" fill="#ce4224"/>
+        <path d="M378 39L384 68 411 76 384 83 378 111 371 83 344 76 371 68Z" fill="#f6f2e7"/>
+        <circle cx="404" cy="288" r="32" fill="#f6f2e7" stroke="#1c2231" stroke-width="2"/>
+        <circle cx="404" cy="288" r="20" fill="url(#hatch)"/>
+      </svg>
+      <div class="intro">
+        <p id="promise">Начните с задачи на логику или выберите тест о своих привычках.</p>
+        <p class="duration" id="timing"></p>
+        <a id="start" class="cta" href="#catalog"><span>Выбрать тест</span><span aria-hidden="true">→</span></a>
+      </div>
+    </section>
+    <section id="catalog" aria-labelledby="catalogTitle">
+      <h2 id="catalogTitle">Что хочется проверить?</h2>
+      <div class="shelf" id="quizzes">
+        <p role="status">Для загрузки тестов нужен JavaScript. Если список не появился, обновите страницу.</p>
+      </div>
+    </section>
+    <section id="example" hidden aria-labelledby="exampleTitle">
+      <div>
+        <p class="folio">Пример результата</p>
+        <h2 id="exampleTitle">Что будет <em>в конце?</em></h2>
+        <p id="context"></p>
+        <a class="inline" href="#catalog">Выбрать тест <span aria-hidden="true">↑</span></a>
+      </div>
+      <article aria-label="Образец, не ваш результат">
+        <p class="folio" id="sampleTopic"></p>
+        <h3 id="sampleTitle"></h3>
+        <p id="sampleSummary"></p>
+        <p id="sampleDetail"></p>
+      </article>
+    </section>
+    <aside>Эти тесты созданы для игры и самонаблюдения. Они не измеряют IQ и не заменяют диагностику у специалиста.</aside>
+  </main>
+  <footer>
+    <span>Umforma</span>
+    <a href="./privacy.html">Конфиденциальность</a>
+    <a href="./training.html">Перейти к тренировкам</a>
+  </footer>
+</body>
+</html>
