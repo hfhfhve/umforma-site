@@ -1,0 +1,1 @@
+{"id": "./", "name": "Умформа", "short_name": "Умформа", "start_url": "./", "scope": "./", "display": "standalone", "lang": "ru", "theme_color": "#12151e", "background_color": "#12151e", "icons": [{"src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any"}]}
